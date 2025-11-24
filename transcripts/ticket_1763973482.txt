@@ -1,0 +1,2 @@
+[2025-11-24T14:38:01.910000+00:00] Ticket Bot#5963 (1442492281990021206): @everyone 
+[2025-11-24T14:38:29.621000+00:00] Ticket Bot#5963 (1442492281990021206): ⚠️ Are you sure you want to close this ticket? 

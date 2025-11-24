@@ -1,0 +1,16 @@
+{% extends "layout.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<div class="grid grid-cols-2 gap-4">
+  <div class="bg-white p-4 rounded shadow">
+    <h3 class="font-medium">Open Tickets</h3>
+    <div class="text-3xl mt-2">{{ open_count }}</div>
+    <a class="mt-3 inline-block px-3 py-1 bg-blue-500 text-white rounded" href="{{ url_for('open_tickets') }}">View Open</a>
+  </div>
+  <div class="bg-white p-4 rounded shadow">
+    <h3 class="font-medium">Closed Tickets</h3>
+    <div class="text-3xl mt-2">{{ closed_count }}</div>
+    <a class="mt-3 inline-block px-3 py-1 bg-blue-500 text-white rounded" href="{{ url_for('closed_tickets') }}">View Closed</a>
+  </div>
+</div>
+{% endblock %}

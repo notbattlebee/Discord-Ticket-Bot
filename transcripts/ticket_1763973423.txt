@@ -1,0 +1,3 @@
+[2025-11-24T14:37:03.614000+00:00] Ticket Bot#5963 (1442492281990021206): @everyone 
+[2025-11-24T14:37:39.172000+00:00] Ticket Bot#5963 (1442492281990021206): Priority set to **High** 🔥 
+[2025-11-24T14:39:01.772000+00:00] Ticket Bot#5963 (1442492281990021206): ⚠️ Are you sure you want to close this ticket? 

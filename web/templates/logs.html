@@ -1,0 +1,25 @@
+<!doctype html>
+<html>
+  <head>
+    <title>Deleted Ticket Logs</title>
+  </head>
+  <body>
+    <h1>Deleted Ticket Logs</h1>
+    <table border="1" cellpadding="6">
+      <thead>
+        <tr><th>ID</th><th>Ticket ID</th><th>Closed At</th><th>Closed By</th><th>Actions</th></tr>
+      </thead>
+      <tbody>
+      {% for item in items %}
+        <tr>
+          <td>{{ item.id }}</td>
+          <td>{{ item.ticket_id }}</td>
+          <td>{{ item.created_at }}</td>
+          <td>{{ item.closed_by_id }}</td>
+          <td><a href="/transcript/{{ item.id }}">View</a></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </body>
+</html>

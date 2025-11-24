@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>{% block title %}Ticket Panel{% endblock %}</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body class="bg-gray-100 text-gray-800">
+  <div class="max-w-6xl mx-auto p-6">
+    <header class="flex items-center justify-between mb-6">
+      <div>
+        <a href="{{ url_for('dashboard') }}" class="text-2xl font-bold">Ticket Panel</a>
+        {% if user %}
+          <div class="text-sm text-gray-500">Signed in as <strong>{{ user }}</strong></div>
+        {% endif %}
+      </div>
+      <nav class="space-x-2">
+        {% if user %}
+          <a class="px-3 py-1 bg-gray-200 rounded" href="{{ url_for('open_tickets') }}">Open</a>
+          <a class="px-3 py-1 bg-gray-200 rounded" href="{{ url_for('closed_tickets') }}">Closed</a>
+          <a class="px-3 py-1 bg-gray-200 rounded" href="{{ url_for('logout') }}">Logout</a>
+        {% else %}
+          <a class="px-3 py-1 bg-gray-200 rounded" href="{{ url_for('login') }}">Login</a>
+        {% endif %}
+      </nav>
+    </header>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, msg in messages %}
+          <div class="mb-4 p-3 rounded {% if category == 'error' %}bg-red-100 text-red-700{% else %}bg-green-100 text-green-700{% endif %}">
+            {{ msg }}
+          </div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    {% block content %}{% endblock %}
+  </div>
+</body>
+</html>

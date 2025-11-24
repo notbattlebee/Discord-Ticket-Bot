@@ -1,0 +1,35 @@
+{% extends "layout.html" %}
+{% block title %}Open Tickets{% endblock %}
+{% block content %}
+<div class="bg-white p-4 rounded shadow">
+  <h2 class="text-lg font-semibold mb-4">Open Tickets</h2>
+  {% if not tickets %}
+    <div class="text-gray-500">No open tickets</div>
+  {% else %}
+    <table class="w-full">
+      <thead>
+        <tr class="text-left border-b">
+          <th class="p-2">Ticket#</th>
+          <th class="p-2">Opener</th>
+          <th class="p-2">Channel</th>
+          <th class="p-2">Created</th>
+          <th class="p-2">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for t in tickets %}
+        <tr class="border-b">
+          <td class="p-2">{{ t.ticket_number }}</td>
+          <td class="p-2">{{ t.opener_id }}</td>
+          <td class="p-2">{{ t.channel_id or 'N/A' }}</td>
+          <td class="p-2">{{ t.created_at }}</td>
+          <td class="p-2">
+            <a class="px-2 py-1 bg-blue-500 text-white rounded" href="{{ url_for('view_open_ticket', ticket_number=t.ticket_number) }}">View</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% endif %}
+</div>
+{% endblock %}

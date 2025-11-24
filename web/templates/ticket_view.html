@@ -1,0 +1,52 @@
+{% extends "layout.html" %}
+{% block title %}Ticket {{ ticket.ticket_number }}{% endblock %}
+{% block content %}
+<div class="bg-white p-4 rounded shadow">
+  <div class="flex justify-between items-start">
+    <div>
+      <h2 class="text-xl font-semibold mb-1">Ticket #{{ ticket.ticket_number }}</h2>
+      <div class="text-sm text-gray-600">Opener: {{ ticket.opener_id }}</div>
+      <div class="text-sm text-gray-600">Created: {{ ticket.created_at }}</div>
+      <div class="text-sm text-gray-600">Status: 
+        {% if ticket.status == "open" %}
+          <span class="text-green-600 font-semibold">Open</span>
+        {% else %}
+          <span class="text-red-600 font-semibold">Closed</span>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="w-72">
+      {% if ticket.status == "open" %}
+      <form method="post" action="{{ url_for('close_ticket_web', ticket_number=ticket.ticket_number) }}">
+        <label class="block text-sm font-medium mb-1">Reason (optional)</label>
+        <input name="reason" class="border p-2 rounded w-full mb-2" placeholder="Add reason...">
+        <button class="bg-red-500 hover:bg-red-600 text-white px-4 py-1 rounded w-full">
+          Close Ticket
+        </button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+
+  <hr class="my-4">
+
+  <h3 class="font-medium mb-2">Transcript / Messages</h3>
+
+  {% if transcript and transcript.transcript_text %}
+  <div id="transcript" class="bg-gray-100 p-4 rounded whitespace-pre-wrap text-sm overflow-y-auto max-h-[600px] border">
+    {{ transcript.transcript_text }}
+  </div>
+  {% else %}
+  <div class="text-gray-500 italic">No messages / transcript available yet.</div>
+  {% endif %}
+</div>
+
+<script>
+  // Auto-scroll to bottom to view the latest messages
+  let box = document.getElementById("transcript");
+  if (box) {
+    box.scrollTop = box.scrollHeight;
+  }
+</script>
+{% endblock %}

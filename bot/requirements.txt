@@ -1,0 +1,5 @@
+discord.py>=2.0.0
+SQLAlchemy>=1.4
+psycopg2-binary
+aiohttp
+python-dotenv

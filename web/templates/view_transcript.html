@@ -1,0 +1,14 @@
+{% extends "layout.html" %}
+{% block title %}Transcript {{ ticket.ticket_number }}{% endblock %}
+{% block content %}
+<div class="bg-white p-4 rounded shadow">
+  <h2 class="text-xl font-semibold">Transcript for Ticket #{{ ticket.ticket_number }}</h2>
+  <div class="mt-4 whitespace-pre-wrap bg-gray-50 p-4 rounded text-sm">
+    {{ transcript_text }}
+  </div>
+  <div class="mt-4">
+    <a class="px-3 py-1 bg-blue-500 text-white rounded" href="{{ url_for('closed_tickets') }}">Back</a>
+    <a class="px-3 py-1 bg-gray-300 text-black rounded" href="{{ url_for('download_transcript', ticket_number=ticket.ticket_number) }}">Download</a>
+  </div>
+</div>
+{% endblock %}
