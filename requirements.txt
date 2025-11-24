@@ -1,0 +1,8 @@
+Flask
+gunicorn
+SQLAlchemy
+python-dotenv
+discord.py
+aiohttp
+psycopg2-binary
+requests
