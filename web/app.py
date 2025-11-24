@@ -10,20 +10,29 @@ from io import BytesIO
 from datetime import datetime
 import textwrap
 
-
 # load env
 load_dotenv()
 
-# import your models
+# Import models
 from bot.models import Ticket, Transcript, Category, Config, Base
 
-# flask app
+# Flask app
 app = Flask(__name__, template_folder='templates', static_folder='static')
-app.secret_key = os.getenv('FLASK_SECRET_KEY') or os.getenv('SECRET_KEY') or 'dev-secret'
+app.secret_key = os.getenv('FLASK_SECRET_KEY') or 'dev-secret'
 
-# Database setup
-DATABASE_URL = os.getenv('DATABASE_URL') or 'sqlite:///database.db'
-DB = create_engine(DATABASE_URL, connect_args={"check_same_thread": False} if DATABASE_URL.startswith('sqlite') else {})
+# ------------------------------
+# Database Setup (Heroku FIX)
+# ------------------------------
+DATABASE_URL = os.getenv('DATABASE_URL')
+
+if not DATABASE_URL:
+    raise RuntimeError("DATABASE_URL is missing! Set it in Heroku Config Vars.")
+
+# Heroku gives "postgres://", SQLAlchemy needs "postgresql://"
+if DATABASE_URL.startswith("postgres://"):
+    DATABASE_URL = DATABASE_URL.replace("postgres://", "postgresql://", 1)
+
+DB = create_engine(DATABASE_URL)
 SessionLocal = sessionmaker(bind=DB)
 
 # Ensure transcripts folder exists
@@ -33,7 +42,7 @@ os.makedirs(TRANSCRIPTS_DIR, exist_ok=True)
 # Panel credentials & API key
 ADMIN_USER = os.getenv('ADMIN_USER', 'admin')
 ADMIN_PASS = os.getenv('ADMIN_PASS', 'password')
-PANEL_API_KEY = os.getenv('PANEL_API_KEY') or os.getenv('API_KEY') or 'changemeapikey'
+PANEL_API_KEY = os.getenv('PANEL_API_KEY') or 'changemeapikey'
 
 
 # ------------------------------
@@ -53,7 +62,6 @@ def login_required(fn):
         return fn(*args, **kwargs)
     return wrapper
 
-
 def api_key_required(f):
     from functools import wraps
     @wraps(f)
@@ -66,7 +74,7 @@ def api_key_required(f):
 
 
 # ------------------------------
-# Auth routes
+# Auth
 # ------------------------------
 
 @app.route('/')
@@ -74,7 +82,6 @@ def index():
     if require_auth():
         return redirect(url_for('dashboard'))
     return redirect(url_for('login'))
-
 
 @app.route('/login', methods=['GET', 'POST'])
 def login():
@@ -89,7 +96,6 @@ def login():
         flash('Invalid credentials', 'error')
         return redirect(url_for('login'))
     return render_template('login.html')
-
 
 @app.route('/logout')
 def logout():
@@ -118,7 +124,7 @@ def dashboard():
 
 
 # ------------------------------
-# Open tickets
+# Open Tickets
 # ------------------------------
 
 @app.route('/tickets/open')
@@ -126,11 +132,15 @@ def dashboard():
 def open_tickets():
     s = SessionLocal()
     try:
-        tickets = s.query(Ticket).filter(Ticket.status == 'open').order_by(Ticket.created_at.desc()).all()
+        tickets = (
+            s.query(Ticket)
+            .filter(Ticket.status == 'open')
+            .order_by(Ticket.created_at.desc())
+            .all()
+        )
         return render_template('open_tickets.html', tickets=tickets, user=session.get('user'))
     finally:
         s.close()
-
 
 @app.route('/tickets/open/<int:ticket_number>')
 @login_required
@@ -161,7 +171,7 @@ def view_open_ticket(ticket_number):
 
 
 # ------------------------------
-# Close ticket (web)
+# Close Ticket (Web)
 # ------------------------------
 
 @app.route('/tickets/close/<int:ticket_number>', methods=['POST'])
@@ -188,23 +198,17 @@ def close_ticket_web(ticket_number):
             .first()
         )
 
-        transcript_text = tr.transcript_text if tr and tr.transcript_text else (
-            f"Ticket #{ticket.ticket_number}\nUser: {ticket.opener_id}\nChannel: {ticket.channel_id or 'N/A'}\nClosed by: {closed_by}\nClosed at: {datetime.utcnow()}\nReason: {reason}\n\n"
-            "No message history."
+        transcript_text = tr.transcript_text if tr else (
+            f"Ticket #{ticket.ticket_number}\nUser: {ticket.opener_id}\n"
+            f"Channel: {ticket.channel_id or 'N/A'}\nClosed by: {closed_by}\n"
+            f"Closed at: {datetime.utcnow()}\nReason: {reason}\n\nNo message history."
         )
 
-        filename = f"ticket-{ticket.ticket_number}.txt"
-        file_path = os.path.join(TRANSCRIPTS_DIR, filename)
-
+        file_path = os.path.join(TRANSCRIPTS_DIR, f"ticket-{ticket.ticket_number}.txt")
         with open(file_path, 'w', encoding='utf-8') as f:
             f.write(transcript_text)
 
-        final_tr = Transcript(
-            ticket_id=ticket.id,
-            transcript_text=transcript_text,
-            file_path=file_path
-        )
-        s.add(final_tr)
+        s.add(Transcript(ticket_id=ticket.id, transcript_text=transcript_text, file_path=file_path))
 
         ticket.status = 'closed'
         ticket.closed_at = datetime.utcnow()
@@ -230,7 +234,12 @@ def close_ticket_web(ticket_number):
 def closed_tickets():
     s = SessionLocal()
     try:
-        tickets = s.query(Ticket).filter(Ticket.status != 'open').order_by(Ticket.closed_at.desc()).all()
+        tickets = (
+            s.query(Ticket)
+            .filter(Ticket.status != 'open')
+            .order_by(Ticket.closed_at.desc())
+            .all()
+        )
         return render_template('closed_tickets.html', tickets=tickets, user=session.get('user'))
     finally:
         s.close()
@@ -273,7 +282,6 @@ def download_transcript(ticket_number):
     s = SessionLocal()
     try:
         ticket = s.query(Ticket).filter(Ticket.ticket_number == ticket_number).first()
-
         if not ticket:
             flash('Ticket not found', 'error')
             return redirect(url_for('closed_tickets'))
@@ -289,14 +297,14 @@ def download_transcript(ticket_number):
             flash('Transcript file not found', 'error')
             return redirect(url_for('closed_tickets'))
 
-        return send_file(tr.file_path, as_attachment=True, download_name=os.path.basename(tr.file_path))
+        return send_file(tr.file_path, as_attachment=True)
 
     finally:
         s.close()
 
 
 # ------------------------------
-# API: Create ticket
+# API: New Ticket
 # ------------------------------
 
 @app.route('/api/new_ticket', methods=['POST'])
@@ -310,7 +318,7 @@ def api_new_ticket():
     category_id = data.get('category_id')
 
     if not ticket_number or not opener_id:
-        return {"ok": False, "error": "ticket_number and opener_id required"}, 400
+        return {"ok": False, "error": "ticket_number and opener_id are required"}, 400
 
     s = SessionLocal()
     try:
@@ -323,7 +331,6 @@ def api_new_ticket():
         )
         s.add(t)
         s.commit()
-
         return {"ok": True}
     except Exception as e:
         s.rollback()
@@ -333,7 +340,7 @@ def api_new_ticket():
 
 
 # ------------------------------
-# API: ADD MESSAGE (Open ticket transcript)
+# API: Add message to OPEN ticket
 # ------------------------------
 
 @app.route('/api/add_message', methods=['POST'])
@@ -349,14 +356,12 @@ def api_add_message():
     if not ticket_number or not author or not content:
         return {"ok": False, "error": "Missing fields"}, 400
 
-    # Normalize timestamp
     try:
-        dt = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
-        ts = dt.strftime('%Y-%m-%d %H:%M:%S')
+        ts = datetime.fromisoformat(timestamp.replace("Z", "+00:00")).strftime('%Y-%m-%d %H:%M:%S')
     except:
         ts = datetime.utcnow().strftime('%Y-%m-%d %H:%M:%S')
 
-    text_line = f"{author} — {ts}\n{content}\n\n"
+    line = f"{author} — {ts}\n{content}\n\n"
 
     s = SessionLocal()
     try:
@@ -373,13 +378,9 @@ def api_add_message():
         )
 
         if tr:
-            tr.transcript_text = (tr.transcript_text or "") + text_line
+            tr.transcript_text = (tr.transcript_text or "") + line
         else:
-            s.add(Transcript(
-                ticket_id=ticket.id,
-                transcript_text=text_line,
-                file_path=None
-            ))
+            s.add(Transcript(ticket_id=ticket.id, transcript_text=line))
 
         s.commit()
         return {"ok": True}
@@ -392,7 +393,7 @@ def api_add_message():
 
 
 # ------------------------------
-# API: Close ticket
+# API: Close ticket (Bot)
 # ------------------------------
 
 @app.route('/api/close_ticket', methods=['POST'])
@@ -401,7 +402,7 @@ def api_close_ticket():
     data = request.get_json() or {}
     ticket_number = data.get('ticket_number')
     closed_by = data.get('closed_by')
-    reason = data.get('reason') or 'Closed via API'
+    reason = data.get('reason', 'Closed via API')
 
     if not ticket_number:
         return {"ok": False, "error": "ticket_number required"}, 400
@@ -423,22 +424,16 @@ def api_close_ticket():
             .first()
         )
 
-        transcript_text = tr.transcript_text if tr and tr.transcript_text else (
-            f"Ticket #{ticket.ticket_number}\nUser: {ticket.opener_id}\nChannel: {ticket.channel_id}\nClosed by: {closed_by}\nReason: {reason}\n\nNo history."
+        transcript_text = tr.transcript_text if tr else (
+            f"Ticket #{ticket.ticket_number}\nUser: {ticket.opener_id}\n"
+            f"Channel: {ticket.channel_id}\nClosed by: {closed_by}\nReason: {reason}\n\nNo history."
         )
 
-        filename = f"ticket-{ticket.ticket_number}.txt"
-        file_path = os.path.join(TRANSCRIPTS_DIR, filename)
-
-        with open(file_path, 'w', encoding='utf-8') as f:
+        path = os.path.join(TRANSCRIPTS_DIR, f"ticket-{ticket.ticket_number}.txt")
+        with open(path, 'w', encoding='utf-8') as f:
             f.write(transcript_text)
 
-        final_tr = Transcript(
-            ticket_id=ticket.id,
-            transcript_text=transcript_text,
-            file_path=file_path
-        )
-        s.add(final_tr)
+        s.add(Transcript(ticket_id=ticket.id, transcript_text=transcript_text, file_path=path))
 
         ticket.status = 'closed'
         ticket.closed_at = datetime.utcnow()
@@ -459,15 +454,11 @@ def health():
 
 
 # ------------------------------
-# Run app
+# Run App
 # ------------------------------
 
 if __name__ == '__main__':
-    try:
-        Base.metadata.create_all(DB)
-    except Exception:
-        pass
-
+    Base.metadata.create_all(DB)
     port = int(os.getenv('PORT', 5000))
     app.run(host='0.0.0.0', port=port,
             debug=os.getenv('FLASK_DEBUG', 'false').lower() in ['1', 'true'])
