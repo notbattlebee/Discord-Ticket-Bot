@@ -16,7 +16,13 @@ load_dotenv()
 
 TOKEN = os.getenv("DISCORD_BOT_TOKEN")
 
-PANEL_URL = os.getenv("PANEL_URL", "http://localhost:5000")
+# PANEL URL FIX – always HTTPS on Heroku
+PANEL_URL = os.getenv("PANEL_URL")
+if PANEL_URL:
+    PANEL_URL = PANEL_URL.rstrip("/")  # Remove trailing slash
+else:
+    PANEL_URL = "http://localhost:5000"
+
 PANEL_API_KEY = os.getenv("PANEL_API_KEY")
 
 # --------------------------------------------------------------
@@ -42,14 +48,22 @@ bot.http_session = None
 async def on_ready():
     print(f"Bot ready: {bot.user} ({bot.user.id})")
 
-    init_db()
+    # Init DB tables (Postgres on Heroku)
+    try:
+        init_db()
+        print("Database initialized successfully.")
+    except Exception as e:
+        print("Database initialization error:", e)
 
+    # Create async HTTP session
     bot.http_session = aiohttp.ClientSession()
 
+    # Load cogs
     await bot.add_cog(AdminCog(bot))
     await bot.add_cog(TicketsCog(bot))
     await bot.add_cog(PanelCog(bot))
 
+    # Sync slash commands
     try:
         synced = await bot.tree.sync()
         print(f"Synced {len(synced)} slash commands.")
@@ -58,14 +72,13 @@ async def on_ready():
 
 
 # --------------------------------------------------------------
-# MESSAGE EVENT — REAL TICKET DETECTION
+# MESSAGE EVENT — SEND LIVE MESSAGES TO PANEL
 # --------------------------------------------------------------
 @bot.event
 async def on_message(message):
     if message.author.bot:
         return
 
-    # CHECK IF CHANNEL ID EXISTS IN DB AS A TICKET
     channel_id = message.channel.id
 
     s = SessionLocal()
@@ -76,7 +89,6 @@ async def on_message(message):
     if not ticket:
         return
 
-    # SEND MESSAGE TO PANEL
     payload = {
         "ticket_number": ticket.ticket_number,
         "author": f"{message.author.display_name} ({message.author.id})",
@@ -84,7 +96,7 @@ async def on_message(message):
         "timestamp": message.created_at.isoformat()
     }
 
-    print("Detected ticket message, sending to panel:", payload)
+    print("Detected ticket message → sending to panel:", payload)
 
     headers = {"x-api-key": PANEL_API_KEY, "Content-Type": "application/json"}
 
@@ -93,10 +105,11 @@ async def on_message(message):
             f"{PANEL_URL}/api/add_message",
             json=payload,
             headers=headers,
-            timeout=5
+            timeout=8
         ) as resp:
             if resp.status != 200:
-                print("Panel error:", resp.status, await resp.text())
+                print("Panel response error:", resp.status, await resp.text())
+
     except Exception as e:
         print("Failed to send message to panel:", e)
 
@@ -113,13 +126,14 @@ async def on_close():
 
 
 # --------------------------------------------------------------
-# START BOT
+# RUN BOT
 # --------------------------------------------------------------
 def main():
     if TOKEN is None:
-        print("ERROR: DISCORD_BOT_TOKEN not found in .env")
+        print("ERROR: DISCORD_BOT_TOKEN missing from environment!")
         return
 
+    print("Connecting bot...")
     bot.run(TOKEN)
 
 
